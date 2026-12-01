@@ -109,7 +109,7 @@ class TestBejermanSnapshot(BejermanTestMixin, TransactionCase):
         self.assertEqual(invoice.company_id, connector.company_id)
 
         customers = self._customers(connector)
-        self.assertEqual(customers.mapped("customer_code"), ["123", "124"])
+        self.assertEqual(customers.mapped("customer_code"), ["123", "124", "125"])
         acme = customers[0]
         self.assertEqual(acme.name, "Acme SA")
         self.assertEqual(acme.identification, "20-12345678-9")
@@ -117,7 +117,7 @@ class TestBejermanSnapshot(BejermanTestMixin, TransactionCase):
 
         self.assertTrue(connector.bejerman_snapshot_refreshed_at)
         self.assertEqual(connector.bejerman_snapshot_debt_count, 4)
-        self.assertEqual(connector.bejerman_snapshot_customer_count, 2)
+        self.assertEqual(connector.bejerman_snapshot_customer_count, 3)
 
         sellers = self._sellers(connector)
         self.assertEqual(sellers.mapped("seller_code"), ["DN", "E"])
@@ -192,7 +192,7 @@ class TestBejermanSnapshot(BejermanTestMixin, TransactionCase):
         self._refresh(connector, payloads_by_url={"*": pack})
         self.assertFalse(self._debts(connector))
         self.assertEqual(connector.bejerman_snapshot_debt_count, 0)
-        self.assertEqual(connector.bejerman_snapshot_customer_count, 2)
+        self.assertEqual(connector.bejerman_snapshot_customer_count, 3)
 
     def test_duplicate_ids_in_the_view_do_not_break_refresh(self):
         """Duplicate composite ids keep the first row instead of failing."""
@@ -201,8 +201,8 @@ class TestBejermanSnapshot(BejermanTestMixin, TransactionCase):
         self._refresh(connector, payloads_by_url={"*": pack})
         self.assertEqual(len(self._debts(connector)), 1)
 
-    def test_debt_of_disabled_or_unknown_customers_is_not_stored(self):
-        """Only debt of the enabled, cached customers is kept in the snapshot."""
+    def test_disabled_customers_and_their_debt_are_stored(self):
+        """Disabled customers are cached flagged, with their debt; unknown are not."""
         connector = self._make_connector()
         disabled_debt = _debt_row(
             "FHK", "00004", "A", "00007777", "000125", "2026-03-01", 70
@@ -216,11 +216,15 @@ class TestBejermanSnapshot(BejermanTestMixin, TransactionCase):
         }
         self._refresh(connector, payloads_by_url={"*": pack})
         ids = self._debts(connector).mapped("external_invoice_id")
-        self.assertNotIn("FHK|00004|A|00007777", ids)
+        self.assertIn("FHK|00004|A|00007777", ids)
         self.assertNotIn("FHK|00004|A|00008888", ids)
-        # The 4 open vouchers and the credit note of customer 123.
-        self.assertEqual(len(ids), 5)
-        self.assertEqual(connector.bejerman_snapshot_debt_count, 4)
+        # The 4 open vouchers, the credit note of customer 123 and the voucher
+        # of disabled customer 125.
+        self.assertEqual(len(ids), 6)
+        self.assertEqual(connector.bejerman_snapshot_debt_count, 5)
+        enabled = {row.customer_code: row.enabled for row in self._customers(connector)}
+        self.assertEqual(enabled["125"], False)
+        self.assertEqual(enabled["123"], True)
         self.assertEqual(
             set(self._debts(connector).mapped("customer_code")),
             set(self._customers(connector).mapped("customer_code")),
@@ -270,7 +274,8 @@ class TestBejermanSnapshot(BejermanTestMixin, TransactionCase):
                 self.assertEqual(self._debts(connector).ids, before_ids)
                 self.assertEqual(self._sellers(connector).ids, before_sellers)
                 self.assertEqual(
-                    self._customers(connector).mapped("customer_code"), ["123", "124"]
+                    self._customers(connector).mapped("customer_code"),
+                    ["123", "124", "125"],
                 )
                 self.assertEqual(connector.bejerman_snapshot_refreshed_at, before_stamp)
                 self.assertEqual(connector.bejerman_snapshot_debt_count, 4)
@@ -296,7 +301,7 @@ class TestBejermanSnapshot(BejermanTestMixin, TransactionCase):
         self.assertNotIn(_WS_URL, "\n".join(logs.output))
         self.assertEqual(self._debts(connector).ids, before_ids)
         self.assertEqual(
-            self._customers(connector).mapped("customer_code"), ["123", "124"]
+            self._customers(connector).mapped("customer_code"), ["123", "124", "125"]
         )
 
     def test_seller_write_failure_rolls_back_the_whole_replacement(self):
@@ -566,7 +571,7 @@ class TestBejermanRefreshEntryPoints(BejermanTestMixin, TransactionCase):
         self.assertEqual(action["tag"], "display_notification")
         self.assertEqual(action["params"]["type"], "success")
         self.assertIn("4", action["params"]["message"])
-        self.assertIn("2", action["params"]["message"])
+        self.assertIn("3 customers", action["params"]["message"])
         self.assertEqual(connector.bejerman_snapshot_debt_count, 4)
 
     def test_button_rejects_regular_users_and_other_types(self):
@@ -673,7 +678,7 @@ class TestBejermanSnapshotReads(BejermanTestMixin, TransactionCase):
         self.assertEqual({row["state"] for row in late["invoices"]}, {"overdue"})
 
     def test_list_customers_reads_snapshot_seller_scoped(self):
-        """Only the seller's active customers, canonical CUIT, no POST."""
+        """Only the seller's customers, disabled included, canonical CUIT, no POST."""
         self._refresh(self.connector)
         with _patch_httpx() as mock_post:
             rows = self.connector._bejerman_list_customers("E")
@@ -688,20 +693,44 @@ class TestBejermanSnapshotReads(BejermanTestMixin, TransactionCase):
                     "identification": "20-12345678-9",
                     "customer_code": "123",
                     "active": True,
-                }
+                },
+                {
+                    "id": "125",
+                    "name": "Inactive Acme",
+                    "identification": "23-00000000-9",
+                    "customer_code": "125",
+                    "active": True,
+                },
             ],
         )
         self.assertEqual(padded, rows)
         self.assertEqual(self.connector._bejerman_list_customers("ZZ"), [])
 
-    def test_unknown_other_seller_or_inactive_customer_is_empty(self):
+    def test_unknown_or_other_seller_customer_is_empty(self):
         """No snapshot customer for that seller and CUIT -> sqlite empty shape."""
         self._refresh(self.connector)
         empty = {"customer": None, "invoices": []}
-        for ident in ("20999999991", "27987654321", "23000000009"):
+        for ident in ("20999999991", "27987654321"):
             self.assertEqual(
                 self.connector._bejerman_get_customer_debt("E", ident), empty
             )
+
+    def test_disabled_customer_reads_like_an_enabled_one(self):
+        """A disabled customer of the seller is listed and reads its debt."""
+        disabled_debt = _debt_row(
+            "FHK", "00004", "A", "00007777", "000125", "2026-03-01", 70
+        )
+        pack = {"clientes": _CLIENTES, "debts": [*_DEBT_ROWS, disabled_debt]}
+        self._refresh(self.connector, payloads_by_url={"*": pack})
+        listed = self.connector._bejerman_list_customers("E")
+        self.assertIn("125", [row["customer_code"] for row in listed])
+        with _patch_today(self.connector):
+            debt = self.connector._bejerman_get_customer_debt("E", "23000000009")
+        self.assertEqual(debt["customer"]["customer_code"], "125")
+        self.assertEqual(
+            [row["id"] for row in debt["invoices"]],
+            ["FHK|00004|A|00007777"],
+        )
 
     def test_customer_without_open_debt_is_its_master_sellers(self):
         """No open rows: E's master customer is listed owing 0, G's is not E's."""
@@ -715,7 +744,7 @@ class TestBejermanSnapshotReads(BejermanTestMixin, TransactionCase):
         self.assertEqual(other, {"customer": None, "invoices": []})
         self.assertEqual(
             [row["id"] for row in self.connector._bejerman_list_customers("E")],
-            ["123"],
+            ["123", "125"],
         )
 
     def test_no_snapshot_fails_closed_without_download(self):
@@ -778,8 +807,8 @@ class TestBejermanSnapshotReads(BejermanTestMixin, TransactionCase):
         self.assertFalse(any(_DEBT_VIEW in body for body in bodies))
         self.assertEqual(len(bodies), 3)
 
-    def test_live_path_never_returns_debt_of_a_disabled_customer(self):
-        """A disabled customer is unknown live too; its debt view is never read."""
+    def test_live_path_returns_debt_of_a_disabled_customer(self):
+        """A disabled customer reads live like any other: its debt comes back."""
         connector = self._make_connector(
             name="Live", bejerman_debt_filter_field="CVE_CODCLI"
         )
@@ -789,9 +818,13 @@ class TestBejermanSnapshotReads(BejermanTestMixin, TransactionCase):
         pack = {"clientes": _CLIENTES, "debts": [*_DEBT_ROWS, disabled_debt]}
         with _patch_httpx(payloads_by_url={"*": pack}) as mock_post:
             debt = connector._bejerman_get_customer_debt("E", "23000000009")
-        self.assertEqual(debt, {"customer": None, "invoices": []})
+        self.assertEqual(debt["customer"]["customer_code"], "125")
+        self.assertIn(
+            "FHK|00004|A|00007777",
+            [row["id"] for row in debt["invoices"]],
+        )
         bodies = [_call_body(call) for call in mock_post.call_args_list]
-        self.assertFalse(any(_DEBT_VIEW in body for body in bodies))
+        self.assertTrue(any(_DEBT_VIEW in body for body in bodies))
 
     def test_live_path_works_for_internal_callers(self):
         """The live read uses stored credentials on behalf of a non-admin caller."""

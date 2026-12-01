@@ -52,7 +52,7 @@ class TestBejermanRetryInTheRefresh(BejermanTestMixin, TransactionCase):
         ):
             connector._bejerman_refresh_snapshot()
         self.assertEqual(sleep.call_count, 1)
-        self.assertEqual(connector.bejerman_snapshot_customer_count, 2)
+        self.assertEqual(connector.bejerman_snapshot_customer_count, 3)
 
     def test_exhausted_retries_are_recorded_as_a_connection_failure(self):
         connector = self._make_connector()

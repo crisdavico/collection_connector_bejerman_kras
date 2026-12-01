@@ -119,7 +119,7 @@ class TestBejermanEnableSeller(BejermanTestMixin, TransactionCase):
         with _patch_httpx() as mock_post:
             customers = self.connector.list_customers(user.id)["customers"]
         mock_post.assert_not_called()
-        self.assertEqual([c["customer_code"] for c in customers], ["123"])
+        self.assertEqual([c["customer_code"] for c in customers], ["123", "125"])
 
     def test_enable_with_an_existing_user(self):
         """An existing internal user is bound; its phone is rewritten."""

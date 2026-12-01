@@ -423,9 +423,8 @@ class TestBejermanConnector(BejermanTestMixin, TransactionCase):
     def test_list_sellers_before_first_refresh_fails_closed_without_a_call(self):
         """No snapshot yet: the generic error, and nothing is sent to Bejerman."""
         connector = self._make_connector()
-        with _patch_httpx() as mock_post:
-            with self.assertRaises(UserError) as ctx:
-                connector._bejerman_list_sellers()
+        with _patch_httpx() as mock_post, self.assertRaises(UserError) as ctx:
+            connector._bejerman_list_sellers()
         self._assert_clean_user_error(ctx.exception)
         mock_post.assert_not_called()
 
@@ -561,12 +560,12 @@ class TestBejermanConnector(BejermanTestMixin, TransactionCase):
         rows = connector._bejerman_list_customers("E")
         padded = connector._bejerman_list_customers("000E")
         ids = [row["id"] for row in rows]
-        self.assertEqual(ids, ["123"])
+        # 125 is disabled, yet its master seller is E: listed like 123.
+        self.assertEqual(ids, ["123", "125"])
         self.assertEqual(rows[0]["identification"], "20-12345678-9")
         self.assertEqual(rows[0]["customer_code"], "123")
         self.assertNotIn("124", ids)
-        self.assertNotIn("125", ids)
-        self.assertEqual([row["id"] for row in padded], ["123"])
+        self.assertEqual([row["id"] for row in padded], ["123", "125"])
 
     def test_get_customer_debt_kind_outstanding(self):
         """PRE→quotation, others→invoice; zero/negative/other customer omitted."""
@@ -595,17 +594,17 @@ class TestBejermanConnector(BejermanTestMixin, TransactionCase):
         self.assertEqual(by_id["FHK|00004|A|00001234"]["due_date"], "2026-03-01")
 
     def test_get_customer_debt_unknown_empty(self):
-        """Unknown, other-seller, or inactive identification returns empty debt."""
+        """Unknown or other-seller identification returns empty debt; disabled not."""
         connector = self._make_connector()
         empty = {"customer": None, "invoices": []}
         self._refresh(connector)
         with _patch_today(connector):
             unknown = connector._bejerman_get_customer_debt("E", "20999999991")
             other = connector._bejerman_get_customer_debt("E", "27987654321")
-            inactive = connector._bejerman_get_customer_debt("E", "23000000009")
+            disabled = connector._bejerman_get_customer_debt("E", "23000000009")
         self.assertEqual(unknown, empty)
         self.assertEqual(other, empty)
-        self.assertEqual(inactive, empty)
+        self.assertEqual(disabled["customer"]["customer_code"], "125")
 
     def test_get_customer_debt_matches_code_and_unique_number(self):
         """A customer code, or its number when only one customer has it, reads debt."""

@@ -69,7 +69,8 @@ class TestBejermanDebtSellerScope(BejermanTestMixin, TransactionCase):
                 _invoice("00000002", "000123", 500, "G"),
             ],
         )
-        self.assertEqual(self._listed(connector, "E"), ["123", "124"])
+        # Disabled 125 is E's through the customer master.
+        self.assertEqual(self._listed(connector, "E"), ["123", "124", "125"])
         self.assertEqual(self._listed(connector, "G"), ["123", "124"])
         self.assertEqual(
             self._ids(self._debt(connector, "E", _OTHER)), ["FHK|00004|A|00000001"]
@@ -118,8 +119,8 @@ class TestBejermanDebtSellerScope(BejermanTestMixin, TransactionCase):
                 _invoice("00000002", "000124", 300, "G"),
             ],
         )
-        self.assertEqual(self._listed(connector, "E"), ["123"])
-        self.assertEqual(self._listed(connector, "000E"), ["123"])
+        self.assertEqual(self._listed(connector, "E"), ["123", "125"])
+        self.assertEqual(self._listed(connector, "000E"), ["123", "125"])
         debt = self._debt(connector, "E", _ACME)
         self._assert_no_debt(debt, "123")
         summary = connector._format_customer_debt(debt)["summary"]
@@ -137,8 +138,8 @@ class TestBejermanDebtSellerScope(BejermanTestMixin, TransactionCase):
         """A credit note is an open document: its seller sees the balance in favour."""
         connector = self._make_connector()
         self._refresh_debts(connector, [_credit_note("00000001", "000124", -300, "E")])
-        # 123 is listed too: the customer master assigns it to E.
-        self.assertEqual(self._listed(connector, "E"), ["123", "124"])
+        # 123 and disabled 125 are listed too: the customer master assigns them to E.
+        self.assertEqual(self._listed(connector, "E"), ["123", "124", "125"])
         debt = self._debt(connector, "E", _OTHER)
         self.assertEqual(debt["invoices"], [])
         summary = connector._format_customer_debt(debt)["summary"]

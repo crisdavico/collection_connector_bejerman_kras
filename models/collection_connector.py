@@ -142,7 +142,8 @@ class CollectionConnector(models.Model):
         debt_rows = client.queries.get_json_query_view(
             self.bejerman_debt_scenario.strip(), self.bejerman_debt_view.strip()
         )
-        # Debt of disabled or unknown customers is not brought.
+        # Debt of customers missing from the master is not brought; disabled
+        # customers are in the master, so their debt is.
         codes = {row["customer_code"] for row in customers}
         debts = mapping.map_open_debt(
             debt_rows, kinds, customer_codes=codes, stats=stats
