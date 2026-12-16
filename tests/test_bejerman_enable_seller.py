@@ -157,7 +157,7 @@ class TestBejermanEnableSeller(BejermanTestMixin, TransactionCase):
         """A user can serve one seller code per connector."""
         self._enable(self.seller_e, user_mode="new", new_user_name="Ana")
         user = self._binding("E").user_id
-        with self.assertRaisesRegex(UserError, "already bound to seller E"):
+        with self.assertRaisesRegex(UserError, "already linked to seller E"):
             self._enable(
                 self.seller_dn,
                 user_mode="existing",

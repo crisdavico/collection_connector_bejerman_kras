@@ -37,7 +37,8 @@ _SYNC_ACTIVITY = "collection_connector_bejerman.mail_activity_type_bejerman_sync
 _SNAPSHOT_SCOPE = "collection_connector_bejerman_snapshot"
 _STALE_MESSAGE = (
     "The customer debt is out of date: the last Bejerman update is older than "
-    "24 hours. Ask a collections manager to check the Bejerman connection."
+    "24 hours.\n\nAsk a Collections Manager to check the Bejerman connection and "
+    "refresh the debt."
 )
 _MANAGER_GROUP = "collection.group_collection_manager"
 _USER_GROUP = "collection.group_collection_user"
