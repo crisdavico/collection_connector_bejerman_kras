@@ -7,6 +7,7 @@ from odoo import api, fields, models
 from odoo.exceptions import UserError
 from odoo.tools.translate import _
 
+from odoo.addons.collection.models.collection_common import bullet_list
 from odoo.addons.collection_connector_bejerman.service import mapping as base_mapping
 
 from ..service import mapping
@@ -84,9 +85,10 @@ class CollectionConnector(models.Model):
         if missing:
             raise UserError(
                 _(
-                    "The Bejerman connector is not configured. "
-                    "Missing settings: %(settings)s.",
-                    settings=", ".join(missing),
+                    "The Bejerman connector cannot connect because these settings "
+                    "are missing:\n%(settings)s\n\n"
+                    "Complete them in the connector settings and try again.",
+                    settings=bullet_list(missing),
                 )
             )
 
@@ -110,9 +112,10 @@ class CollectionConnector(models.Model):
         if missing:
             raise UserError(
                 _(
-                    "The Bejerman connector is not configured. "
-                    "Missing settings: %(settings)s.",
-                    settings=", ".join(missing),
+                    "The Bejerman connector cannot connect because these settings "
+                    "are missing:\n%(settings)s\n\n"
+                    "Complete them in the connector settings and try again.",
+                    settings=bullet_list(missing),
                 )
             )
         return tuple(values)

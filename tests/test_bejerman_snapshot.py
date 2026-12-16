@@ -265,7 +265,12 @@ class TestBejermanSnapshot(BejermanTestMixin, TransactionCase):
                 message = str(ctx.exception)
                 self.assertIn(
                     message,
-                    (_REFRESH_FAILED, "The collection connector is not configured."),
+                    (
+                        _REFRESH_FAILED,
+                        "The collection connector is not set up yet.\n\n"
+                        "Choose its type and complete its connection data in the "
+                        "collection settings.",
+                    ),
                 )
                 self._assert_no_leak(message)
                 blob = "\n".join(logs.output)
@@ -585,7 +590,9 @@ class TestBejermanRefreshEntryPoints(BejermanTestMixin, TransactionCase):
         with self.assertRaises(UserError) as ctx:
             other.action_bejerman_refresh_snapshot()
         self.assertEqual(
-            str(ctx.exception), "The requested connector operation is not available."
+            str(ctx.exception),
+            "This connector does not support that operation.\n\n"
+            "Check the connector type in the collection settings.",
         )
 
     def test_manager_refreshes_from_connector_form(self):

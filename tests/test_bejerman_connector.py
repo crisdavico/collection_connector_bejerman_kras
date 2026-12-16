@@ -412,7 +412,9 @@ class TestBejermanConnector(BejermanTestMixin, TransactionCase):
                 connector._bejerman_test_connection()
         self.assertEqual(
             str(ctx.exception),
-            "Connected to Bejerman, but the customer list could not be read.",
+            "Bejerman accepted the login, but the customer list could "
+            "not be read.\n\n"
+            "Check that the Bejerman user is allowed to read customers.",
         )
         self._assert_no_leak(str(ctx.exception))
         actions = [_call_soap_action(call) for call in mock_post.call_args_list]

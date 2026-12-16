@@ -114,10 +114,20 @@ msgstr ""
 #. odoo-python
 #: code:addons/collection_connector_bejerman_kras/models/collection_connector.py:0
 msgid ""
-"The Bejerman connector is not configured. Missing settings: %(settings)s."
+"The Bejerman connector cannot connect because these settings are missing:\n"
+"%(settings)s\n"
+"\n"
+"Complete them in the connector settings and try again."
 msgstr ""
-"El conector de Bejerman no está configurado. Faltan los parámetros: "
-"%(settings)s."
+"El conector de Bejerman no puede conectarse porque faltan estos parámetros:\n"
+"%(settings)s\n"
+"\n"
+"Complételos en la configuración del conector e intente nuevamente."
+
+#. module: collection_connector_bejerman_kras
+#: model_terms:ir.ui.view,arch_db:collection_connector_bejerman_kras.view_bejerman_debt_list_kras
+msgid "Total"
+msgstr ""
 
 #. module: collection_connector_bejerman_kras
 #: model:ir.model.fields,field_description:collection_connector_bejerman_kras.field_collection_connector__bejerman_untaxed_scenario
