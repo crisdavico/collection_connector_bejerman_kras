@@ -787,6 +787,7 @@ class TestBejermanConnector(BejermanTestMixin, TransactionCase):
                 "security/collection_connector_bejerman_security.xml",
                 "views/collection_connector_bejerman_seller_enable_views.xml",
                 "views/collection_connector_views.xml",
+                "views/collection_connector_bejerman_customer_views.xml",
                 "views/collection_connector_bejerman_debt_views.xml",
                 "data/ir_cron.xml",
                 "data/mail_activity_type_data.xml",
